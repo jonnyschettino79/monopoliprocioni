@@ -1,0 +1,1178 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monopoli dei Procioni — Multiplayer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&family=Playfair+Display:wght@800;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+:root{
+  --felt-1:#145233;
+  --felt-2:#0d3b24;
+  --felt-3:#061f12;
+  --wood-1:#5c3a21;
+  --wood-2:#3b2312;
+  --gold:#e6c27a;
+  --neon:#39ff64;
+  --board-bg:#d9e8d3;
+  --board-border:#1f2e22;
+}
+html,body{height:100%;margin:0;overflow-x:hidden}
+body{
+  color:#f5f0e6;
+  font-family:Inter,system-ui,-apple-system,Arial,sans-serif;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(30,115,72,.35) 0%, rgba(10,45,27,.75) 55%, rgba(3,15,9,.96) 100%),
+    repeating-linear-gradient(45deg, rgba(255,255,255,.018) 0px, rgba(255,255,255,.018) 2px, transparent 2px, transparent 4px),
+    repeating-linear-gradient(-45deg, rgba(0,0,0,.04) 0px, rgba(0,0,0,.04) 1px, transparent 1px, transparent 3px),
+    radial-gradient(ellipse at center, var(--felt-1), var(--felt-2) 60%, var(--felt-3) 100%);
+  background-attachment:fixed;
+  min-height:100vh;
+}
+
+/* ===== OGGETTI DI SCENA SUL TAVOLO ===== */
+.table-props{
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  z-index:1;
+  overflow:hidden;
+}
+.prop{
+  position:absolute;
+  filter:drop-shadow(8px 14px 12px rgba(0,0,0,.62));
+}
+/* Posacenere sinistro basso */
+.ashtray-1{left:18px;bottom:22px;width:130px;height:130px;transform:rotate(-14deg)}
+/* Posacenere destro basso (visibile su schermi larghi) */
+.ashtray-2{right:365px;top:16px;width:104px;height:104px;transform:rotate(28deg)}
+/* Bottiglie birra */
+.bottle-1{left:10px;top:52px;width:72px;height:185px;transform:rotate(-24deg)}
+.bottle-2{left:74px;top:14px;width:62px;height:160px;transform:rotate(18deg)}
+.bottle-3{left:156px;bottom:14px;width:64px;height:165px;transform:rotate(64deg)}
+.bottle-cap{position:absolute;width:20px;height:20px;border-radius:50%;filter:drop-shadow(2px 4px 3px rgba(0,0,0,.7))}
+.cap-1{left:140px;top:145px;background:radial-gradient(circle at 35% 35%,#ffcf40,#b8860b);border:2px dashed #5a3c00}
+.cap-2{left:172px;top:172px;background:radial-gradient(circle at 35% 35%,#e53935,#7f0000);border:2px dashed #4a0000}
+.cap-3{left:228px;bottom:48px;background:radial-gradient(circle at 35% 35%,#43a047,#1b5e20);border:2px dashed #0a3310}
+
+/* Filo di fumo animato */
+.smoke{
+  position:absolute;
+  width:14px;
+  height:14px;
+  border-radius:50%;
+  background:radial-gradient(circle, rgba(235,235,235,.45) 0%, rgba(200,200,200,0) 72%);
+  animation:smokeRise 4.6s ease-out infinite;
+  opacity:0;
+}
+.smoke.s2{animation-delay:1.5s;left:60px}
+.smoke.s3{animation-delay:3s;left:42px}
+@keyframes smokeRise{
+  0%{transform:translate(0,0) scale(.6);opacity:0}
+  18%{opacity:.65}
+  55%{transform:translate(16px,-42px) scale(1.8);opacity:.38}
+  100%{transform:translate(-10px,-95px) scale(3.1);opacity:0}
+}
+
+@media(max-width:1180px){
+  .ashtray-2,.bottle-2,.bottle-3,.cap-3{display:none}
+}
+@media(max-width:900px){
+  .table-props{opacity:.45}
+}
+
+/* ===== HEADER & TELECAMERA ===== */
+header{
+  position:relative;
+  z-index:10;
+  text-align:center;
+  padding:58px 16px 6px;
+}
+.top-controls{
+  position:absolute;
+  left:50%;
+  top:10px;
+  transform:translateX(-50%);
+  display:flex;
+  gap:10px;
+  align-items:center;
+  z-index:30;
+}
+#cameraBtn,#soundBtn{
+  background:linear-gradient(180deg,#f7eed8,#dfcfa6);
+  color:#1f150b;
+  border:2px solid var(--wood-1);
+  border-radius:14px;
+  padding:7px 14px;
+  font-weight:900;
+  font-size:14px;
+  cursor:pointer;
+  box-shadow:0 5px 14px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.7);
+  margin:0;
+  transition:transform .12s ease, filter .12s ease;
+}
+#cameraBtn:hover,#soundBtn:hover{transform:translateY(-1px);filter:brightness(1.04)}
+#cameraBtn:active,#soundBtn:active{transform:translateY(1px)}
+#cameraBtn small{display:block;font-size:10.5px;font-weight:800;opacity:.78}
+h1{
+  margin:0;
+  font-family:'Playfair Display',Georgia,serif;
+  color:#f8e7b9;
+  font-size:clamp(26px,3.6vw,42px);
+  letter-spacing:.5px;
+  text-shadow:0 3px 0 #3b2312, 0 8px 24px rgba(0,0,0,.75);
+}
+.sub{
+  font-size:13.5px;
+  font-weight:700;
+  color:#c8e6c9;
+  text-shadow:0 2px 6px rgba(0,0,0,.75);
+}
+
+/* ===== LAYOUT ===== */
+.wrap{
+  position:relative;
+  z-index:10;
+  max-width:1520px;
+  margin:0 auto;
+  padding:0 16px 18px;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 340px;
+  gap:20px;
+  align-items:start;
+  perspective:1650px;
+}
+@media(max-width:960px){
+  .wrap{grid-template-columns:1fr;padding-bottom:36px}
+}
+
+/* ===== TABELLONE 3D ===== */
+.board-stage{
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  min-height:calc(100vh - 135px);
+}
+.board{
+  width:min(100%,calc(100vh - 148px));
+  min-width:610px;
+  aspect-ratio:1/1;
+  display:grid;
+  grid-template-columns:repeat(11,1fr);
+  grid-template-rows:repeat(11,minmax(0,1fr));
+  gap:3px;
+  background:linear-gradient(145deg,#1d2b1f,#121c14);
+  border:10px solid var(--wood-2);
+  outline:3px solid var(--gold);
+  border-radius:16px;
+  padding:6px;
+  transform:rotateX(19deg) rotateZ(-2deg);
+  transform-style:preserve-3d;
+  box-shadow:
+    0 32px 65px rgba(0,0,0,.72),
+    0 12px 0 #241409,
+    0 0 0 2px rgba(230,194,122,.25);
+  transition:transform .75s cubic-bezier(.2,.8,.25,1);
+}
+.board.view-top{transform:rotateX(0deg) rotateZ(0deg)}
+.board.view-close{transform:rotateX(40deg) rotateZ(-4deg) scale(1.03)}
+
+.cell{
+  position:relative;
+  background:#17271c;
+  border:1px solid #3c7a4f;
+  border-radius:6px;
+  padding:4px 4px 16px;
+  min-height:0;
+  overflow:hidden;
+  transform:translateZ(7px);
+  box-shadow:0 4px 0 #0a140d;
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-start;
+}
+.cell.corner{
+  background:linear-gradient(145deg,#203827,#132418);
+  border-color:#d4af37;
+}
+.cell.monopoly-glow{
+  box-shadow:0 0 10px rgba(255,215,0,.6), inset 0 0 6px rgba(255,215,0,.35);
+}
+.cell .bar{
+  height:10px;
+  border-radius:3px;
+  margin:-1px -1px 3px;
+  box-shadow:inset 0 -1px 0 rgba(0,0,0,.35);
+  flex-shrink:0;
+}
+.cell b{
+  font-size:10.5px;
+  line-height:1.08;
+  color:#f9fff9;
+  font-weight:900;
+  display:block;
+}
+.cell small{
+  font-size:9px;
+  color:#b6efc5;
+  font-weight:800;
+  margin-top:2px;
+}
+.owner{
+  position:absolute;
+  right:3px;
+  top:13px;
+  width:13px;
+  height:13px;
+  border-radius:50%;
+  border:2px solid #fff;
+  box-shadow:0 2px 4px rgba(0,0,0,.7);
+}
+.tokens{
+  position:absolute;
+  left:3px;
+  bottom:2px;
+  display:flex;
+  gap:2px;
+  transform:translateZ(26px);
+  z-index:5;
+}
+.pawn{
+  width:16px;
+  height:22px;
+  position:relative;
+  display:inline-block;
+  filter:drop-shadow(0 4px 3px rgba(0,0,0,.8));
+  animation:pawnIdle 1.8s ease-in-out infinite;
+}
+.pawn::before{
+  content:"";
+  position:absolute;
+  left:50%;top:0;
+  transform:translateX(-50%);
+  width:11px;height:11px;
+  border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, #fff 0%, var(--c) 38%, rgba(0,0,0,.45) 100%);
+  border:1.5px solid rgba(255,255,255,.9);
+}
+.pawn::after{
+  content:"";
+  position:absolute;
+  left:50%;bottom:0;
+  transform:translateX(-50%);
+  width:16px;height:13px;
+  background:linear-gradient(90deg, rgba(0,0,0,.25), var(--c) 40%, rgba(255,255,255,.22) 70%, rgba(0,0,0,.3));
+  border:1.5px solid rgba(255,255,255,.9);
+  clip-path:polygon(32% 0,68% 0,100% 100%,0 100%);
+}
+.pawn.moving{animation:pawnHop .24s ease-in-out infinite}
+@keyframes pawnIdle{50%{transform:translateY(-2px)}}
+@keyframes pawnHop{50%{transform:translateY(-14px) scale(1.22)}}
+
+/* ===== AREA CENTRALE COME IL MONOPOLY VERO ===== */
+.center{
+  grid-column:2/11;
+  grid-row:2/11;
+  position:relative;
+  overflow:hidden;
+  background:
+    radial-gradient(circle at 50% 50%, #d2e4cd 0%, #bfd8b8 70%, #a5c49c 100%);
+  border:2px solid #233828;
+  border-radius:8px;
+  transform:translateZ(10px);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  padding:14px;
+  box-shadow:inset 0 0 36px rgba(0,0,0,.22);
+}
+
+/* Riga/banda diagonale centrale rossa classica */
+.center-stripe{
+  position:absolute;
+  width:142%;
+  height:92px;
+  background:linear-gradient(180deg,#d32f2f 0%,#b71c1c 100%);
+  border-top:5px solid #fff;
+  border-bottom:5px solid #fff;
+  box-shadow:0 8px 20px rgba(0,0,0,.32), inset 0 2px 0 rgba(255,255,255,.3);
+  transform:rotate(-45deg);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  z-index:1;
+  pointer-events:none;
+}
+.center-stripe .brand{
+  font-family:'Playfair Display',Georgia,serif;
+  color:#fff;
+  font-size:clamp(18px,2.5vw,32px);
+  font-weight:900;
+  letter-spacing:2.5px;
+  text-shadow:0 3px 0 #5e0808, 0 5px 10px rgba(0,0,0,.45);
+  line-height:1;
+}
+.center-stripe .brand-sub{
+  font-size:clamp(9px,1vw,12px);
+  font-weight:900;
+  letter-spacing:3px;
+  color:#ffebee;
+  text-transform:uppercase;
+  margin-top:4px;
+}
+
+/* Mazzi Probabilità e Imprevisti ai lati della riga diagonale */
+.deck-box{
+  position:absolute;
+  width:118px;
+  height:74px;
+  border-radius:8px;
+  border:3px dashed rgba(20,40,25,.65);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  font-weight:900;
+  font-size:11px;
+  letter-spacing:1px;
+  text-transform:uppercase;
+  transform:rotate(-45deg);
+  z-index:2;
+  box-shadow:inset 0 0 12px rgba(0,0,0,.1);
+  pointer-events:none;
+}
+.deck-prob{
+  top:14%;
+  left:10%;
+  background:rgba(57,197,255,.22);
+  border-color:#0b5e82;
+  color:#083d57;
+}
+.deck-prob span,.deck-imp span{font-size:20px;line-height:1.1}
+.deck-imp{
+  bottom:14%;
+  right:10%;
+  background:rgba(255,138,61,.25);
+  border-color:#8a3600;
+  color:#5c2200;
+}
+
+/* Zona dadi 3D in legno */
+.dice-stage{
+  position:relative;
+  z-index:4;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  background:rgba(12,28,17,.84);
+  border:2px solid var(--gold);
+  border-radius:18px;
+  padding:14px 24px 10px;
+  box-shadow:0 14px 28px rgba(0,0,0,.55);
+  backdrop-filter:blur(2px);
+}
+.dice-zone{
+  display:flex;
+  gap:28px;
+  justify-content:center;
+  padding:10px 6px 14px;
+  perspective:700px;
+}
+.cube{
+  width:62px;
+  height:62px;
+  position:relative;
+  transform-style:preserve-3d;
+  transition:transform 1s cubic-bezier(.18,.85,.25,1);
+}
+.cube.rolling{
+  animation:diceRoll .98s cubic-bezier(.2,.8,.25,1);
+}
+@keyframes diceRoll{
+  0%{transform:rotateX(0) rotateY(0) rotateZ(0) translateY(0)}
+  25%{transform:rotateX(310deg) rotateY(190deg) rotateZ(90deg) translateY(-54px)}
+  55%{transform:rotateX(590deg) rotateY(480deg) rotateZ(180deg) translateY(-18px)}
+  78%{transform:rotateX(700deg) rotateY(650deg) rotateZ(280deg) translateY(-28px)}
+  100%{transform:rotateX(720deg) rotateY(720deg) rotateZ(360deg) translateY(0)}
+}
+/* Facce 3D in legno con venature */
+.face{
+  position:absolute;
+  inset:0;
+  border-radius:11px;
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  grid-template-rows:repeat(3,1fr);
+  padding:8px;
+  background:
+    repeating-linear-gradient(12deg, rgba(92,51,23,.14) 0px, rgba(92,51,23,.14) 2px, transparent 2px, transparent 6px),
+    repeating-linear-gradient(8deg, rgba(255,220,170,.12) 0px, rgba(255,220,170,.12) 1px, transparent 1px, transparent 5px),
+    radial-gradient(circle at 30% 25%, #e2b882 0%, #c68e53 55%, #9b6431 100%);
+  border:2px solid #5c3415;
+  box-shadow:
+    inset 0 0 10px rgba(60,30,10,.45),
+    inset 2px 2px 3px rgba(255,235,200,.45),
+    inset -2px -2px 4px rgba(50,20,0,.45);
+}
+.face i{
+  width:11px;
+  height:11px;
+  border-radius:50%;
+  place-self:center;
+  visibility:hidden;
+  background:radial-gradient(circle at 35% 35%, #2c180b 0%, #0d0602 80%);
+  box-shadow:inset 1px 1px 2px rgba(0,0,0,.9), 0 1px 0 rgba(255,210,160,.45);
+}
+.face i.on{visibility:visible}
+.face.front{transform:translateZ(31px)}
+.face.back{transform:rotateY(180deg) translateZ(31px)}
+.face.right{transform:rotateY(90deg) translateZ(31px)}
+.face.left{transform:rotateY(-90deg) translateZ(31px)}
+.face.top{transform:rotateX(90deg) translateZ(31px)}
+.face.bottom{transform:rotateX(-90deg) translateZ(31px)}
+
+#diceResult{
+  font-size:15px;
+  font-weight:900;
+  color:#f8e7b9;
+  min-height:20px;
+  text-shadow:0 2px 4px rgba(0,0,0,.8);
+}
+
+/* ===== PANNELLO LATERALE ===== */
+.panel{
+  background:
+    linear-gradient(180deg, rgba(16,32,22,.96), rgba(9,20,13,.98));
+  border:4px solid var(--wood-1);
+  outline:2px solid var(--gold);
+  border-radius:18px;
+  padding:15px;
+  max-height:calc(100vh - 108px);
+  overflow:auto;
+  position:sticky;
+  top:12px;
+  box-shadow:0 20px 44px rgba(0,0,0,.65);
+}
+#turnTitle{
+  margin:0 0 6px;
+  font-size:20px;
+  color:#f8e7b9;
+}
+#message{
+  margin:0 0 10px;
+  font-size:14.5px;
+  font-weight:700;
+  line-height:1.38;
+  background:rgba(255,255,255,.06);
+  border-left:4px solid var(--gold);
+  padding:8px 10px;
+  border-radius:8px;
+}
+.btn-row{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  margin-bottom:8px;
+}
+button{
+  background:linear-gradient(180deg,#52ff78,#26c74a);
+  color:#041a08;
+  border:0;
+  border-radius:999px;
+  padding:10px 15px;
+  font-weight:900;
+  font-size:14px;
+  cursor:pointer;
+  box-shadow:0 4px 10px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.6);
+  transition:transform .12s ease, opacity .12s ease;
+}
+button:hover:not(:disabled){transform:translateY(-1px)}
+button.secondary{
+  background:linear-gradient(180deg,#2c4734,#1b2e21);
+  color:#f0f7f1;
+  border:1.5px solid #539e67;
+  box-shadow:0 3px 8px rgba(0,0,0,.35);
+}
+button.danger{
+  background:linear-gradient(180deg,#8c3b2b,#5c2217);
+  color:#ffe9e4;
+  border:1.5px solid #d47a6a;
+  width:100%;
+  margin-top:8px;
+}
+button:disabled{opacity:.42;cursor:not-allowed}
+
+.player{
+  border:1.5px solid #2e593b;
+  background:rgba(0,0,0,.22);
+  border-radius:12px;
+  padding:8px 9px;
+  margin:7px 0;
+  font-size:13px;
+}
+.player.active{
+  border-color:var(--gold);
+  background:rgba(230,194,122,.14);
+  box-shadow:0 0 14px rgba(230,194,122,.22);
+}
+.player.bankrupt{opacity:.48;border-style:dashed}
+.dot{
+  display:inline-block;
+  width:12px;height:12px;
+  border-radius:50%;
+  border:2px solid #fff;
+  vertical-align:-2px;
+  margin-right:4px;
+}
+.player input{
+  width:52%;
+  background:#07120a;
+  color:#fff;
+  border:1px solid #3c7a4f;
+  border-radius:7px;
+  padding:4px 6px;
+  font-weight:800;
+  font-size:13px;
+}
+.panel h3{
+  margin:12px 0 6px;
+  font-size:14px;
+  color:var(--gold);
+  text-transform:uppercase;
+  letter-spacing:1px;
+}
+.log{
+  max-height:165px;
+  overflow:auto;
+  background:#07120a;
+  border:1px solid #2a5236;
+  border-radius:10px;
+  padding:8px 10px;
+  font-size:12.5px;
+  line-height:1.42;
+}
+.log div{padding:3px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.log div:last-child{border-bottom:0}
+
+@media(max-width:960px){
+  .board{min-width:0;width:min(100%,96vw)}
+  .board-stage{min-height:auto}
+  .cell b{font-size:8.5px}
+  .cell small{font-size:7.5px}
+  .deck-box{width:84px;height:52px;font-size:8.5px}
+  .center-stripe{height:64px}
+}
+
+/* ===== MULTIPLAYER: ingresso, sala d'attesa, presenza ===== */
+.join-box h2,.lobby-box h2{margin:0 0 6px;font-size:20px;color:#f8e7b9}
+.join-box p,.lobby-box p{font-size:13.5px;font-weight:700;line-height:1.4;color:#d8ecd9}
+#nameInput{width:100%;background:#07120a;color:#fff;border:2px solid #539e67;border-radius:10px;padding:11px;font-weight:800;font-size:16px;margin:6px 0 8px}
+#joinBtn,#startBtn{width:100%;font-size:16px;padding:12px}
+#leaveBtn{width:100%;margin-top:8px}
+.badge{background:rgba(230,194,122,.25);border:1px solid var(--gold);color:#f8e7b9;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:900}
+.presence{float:right;font-size:12px;font-weight:800}
+#errorBox{background:rgba(183,28,28,.85);border:1.5px solid #ff8a80;color:#fff;font-weight:800;font-size:13.5px;border-radius:10px;padding:9px 11px;margin-bottom:10px}
+</style></head>
+<body>
+
+<!-- ===== OGGETTI DI SCENA SUL TAVOLO DA GIOCO ===== -->
+<div class="table-props" aria-hidden="true">
+  <!-- Bottiglia vuota 1 (verde) -->
+  <svg class="prop bottle-1" viewBox="0 0 70 190">
+    <defs>
+      <linearGradient id="bgreen" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#0b3b1e"/>
+        <stop offset="28%" stop-color="#2e8b47"/>
+        <stop offset="55%" stop-color="#175429"/>
+        <stop offset="85%" stop-color="#0c3618"/>
+        <stop offset="100%" stop-color="#051c0c"/>
+      </linearGradient>
+    </defs>
+    <path d="M27 8 h16 v38 c0 12 18 22 18 42 v84 c0 10 -8 14 -26 14 s-26 -4 -26 -14 v-84 c0 -20 18 -30 18 -42 z" fill="url(#bgreen)" stroke="#04170a" stroke-width="2"/>
+    <ellipse cx="35" cy="9" rx="8" ry="3.5" fill="#06210f" stroke="#5cc476" stroke-width="1.2"/>
+    <rect x="11" y="96" width="48" height="46" rx="4" fill="#f4e6c1" opacity=".92" stroke="#8b5a2b" stroke-width="1.5"/>
+    <text x="35" y="116" text-anchor="middle" font-size="9" font-weight="900" fill="#2c1608">PROCIO</text>
+    <text x="35" y="128" text-anchor="middle" font-size="7" font-weight="800" fill="#7a2614">LAGER 5%</text>
+    <path d="M18 72 q2 30 1 85" stroke="rgba(255,255,255,.35)" stroke-width="3" fill="none" stroke-linecap="round"/>
+  </svg>
+
+  <!-- Bottiglia vuota 2 (ambrata) -->
+  <svg class="prop bottle-2" viewBox="0 0 70 190">
+    <defs>
+      <linearGradient id="bamber" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#3b1d06"/>
+        <stop offset="30%" stop-color="#a85b1b"/>
+        <stop offset="60%" stop-color="#6b340a"/>
+        <stop offset="100%" stop-color="#291202"/>
+      </linearGradient>
+    </defs>
+    <path d="M27 8 h16 v38 c0 12 18 22 18 42 v84 c0 10 -8 14 -26 14 s-26 -4 -26 -14 v-84 c0 -20 18 -30 18 -42 z" fill="url(#bamber)" stroke="#1f0d02" stroke-width="2"/>
+    <ellipse cx="35" cy="9" rx="8" ry="3.5" fill="#1a0b02" stroke="#e09a52" stroke-width="1.2"/>
+    <rect x="11" y="98" width="48" height="44" rx="4" fill="#e8e2d5" opacity=".9" stroke="#4a2b13" stroke-width="1.5"/>
+    <text x="35" y="118" text-anchor="middle" font-size="8.5" font-weight="900" fill="#3b1d06">IPA</text>
+    <text x="35" y="130" text-anchor="middle" font-size="6.5" font-weight="800" fill="#8c3b2b">NOTTURNA</text>
+    <path d="M19 76 q2 32 0 80" stroke="rgba(255,240,210,.32)" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  </svg>
+
+  <!-- Bottiglia vuota 3 (verde sdraiata) -->
+  <svg class="prop bottle-3" viewBox="0 0 70 190">
+    <path d="M27 8 h16 v38 c0 12 18 22 18 42 v84 c0 10 -8 14 -26 14 s-26 -4 -26 -14 v-84 c0 -20 18 -30 18 -42 z" fill="url(#bgreen)" stroke="#04170a" stroke-width="2"/>
+    <ellipse cx="35" cy="9" rx="8" ry="3.5" fill="#06210f" stroke="#5cc476" stroke-width="1.2"/>
+    <rect x="11" y="96" width="48" height="46" rx="4" fill="#f4e6c1" opacity=".9" stroke="#8b5a2b" stroke-width="1.5"/>
+    <text x="35" y="122" text-anchor="middle" font-size="8" font-weight="900" fill="#1b4322">VUOTA</text>
+    <path d="M18 72 q2 30 1 85" stroke="rgba(255,255,255,.3)" stroke-width="3" fill="none" stroke-linecap="round"/>
+  </svg>
+
+  <!-- Tappi sparsi -->
+  <div class="bottle-cap cap-1"></div>
+  <div class="bottle-cap cap-2"></div>
+  <div class="bottle-cap cap-3"></div>
+
+  <!-- Posacenere 1 (in basso a sinistra) con filo di fumo -->
+  <div class="prop ashtray-1">
+    <div class="smoke" style="left:50px;top:40px"></div>
+    <div class="smoke s2" style="top:38px"></div>
+    <div class="smoke s3" style="top:42px"></div>
+    <svg viewBox="0 0 120 120">
+      <circle cx="60" cy="60" r="54" fill="#2d302e" stroke="#111" stroke-width="3"/>
+      <circle cx="60" cy="60" r="44" fill="#4f5450" stroke="#222" stroke-width="2"/>
+      <!-- Incavi -->
+      <rect x="53" y="4" width="14" height="14" rx="4" fill="#2d302e"/>
+      <rect x="53" y="102" width="14" height="14" rx="4" fill="#2d302e"/>
+      <rect x="4" y="53" width="14" height="14" rx="4" fill="#2d302e"/>
+      <rect x="102" y="53" width="14" height="14" rx="4" fill="#2d302e"/>
+      <!-- Cenere -->
+      <circle cx="60" cy="60" r="36" fill="#6b706d"/>
+      <circle cx="52" cy="54" r="18" fill="#848a86" opacity=".6"/>
+      <circle cx="68" cy="66" r="14" fill="#4d524f" opacity=".6"/>
+      <!-- Cicche -->
+      <g transform="rotate(25 46 54)">
+        <rect x="28" y="50" width="16" height="8" rx="1" fill="#d98a3c"/>
+        <rect x="44" y="50" width="16" height="8" rx="1" fill="#ece8dc"/>
+        <rect x="60" y="50" width="4" height="8" rx="1" fill="#3a3a3a"/>
+      </g>
+      <g transform="rotate(-38 66 64)">
+        <rect x="50" y="60" width="15" height="7" rx="1" fill="#c97b30"/>
+        <rect x="65" y="60" width="18" height="7" rx="1" fill="#f2eee4"/>
+        <rect x="83" y="60" width="4" height="7" rx="1" fill="#2d2d2d"/>
+      </g>
+      <g transform="rotate(75 62 48)">
+        <rect x="44" y="44" width="14" height="7" rx="1" fill="#d98a3c"/>
+        <rect x="58" y="44" width="13" height="7" rx="1" fill="#e6e1d3"/>
+        <rect x="71" y="44" width="4" height="7" rx="1" fill="#3a3a3a"/>
+      </g>
+      <!-- Sigaretta accesa appoggiata sull'incavo -->
+      <g transform="rotate(-12 60 32)">
+        <rect x="30" y="28" width="16" height="8" rx="1" fill="#e08d38"/>
+        <rect x="46" y="28" width="26" height="8" rx="1" fill="#f7f5f0"/>
+        <rect x="72" y="28" width="5" height="8" rx="1" fill="#ff5722"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- Posacenere 2 (in alto vicino al pannello) -->
+  <div class="prop ashtray-2">
+    <svg viewBox="0 0 120 120">
+      <circle cx="60" cy="60" r="54" fill="#3a2f26" stroke="#1c150f" stroke-width="3"/>
+      <circle cx="60" cy="60" r="44" fill="#5e4c3d" stroke="#261d15" stroke-width="2"/>
+      <circle cx="60" cy="60" r="35" fill="#787570"/>
+      <circle cx="65" cy="55" r="16" fill="#918e89" opacity=".55"/>
+      <g transform="rotate(42 54 62)">
+        <rect x="36" y="58" width="15" height="7" rx="1" fill="#d98a3c"/>
+        <rect x="51" y="58" width="17" height="7" rx="1" fill="#ebe6da"/>
+        <rect x="68" y="58" width="4" height="7" rx="1" fill="#2e2e2e"/>
+      </g>
+      <g transform="rotate(-64 68 56)">
+        <rect x="52" y="52" width="15" height="7" rx="1" fill="#c97b30"/>
+        <rect x="67" y="52" width="14" height="7" rx="1" fill="#f2eee4"/>
+        <rect x="81" y="52" width="4" height="7" rx="1" fill="#303030"/>
+      </g>
+    </svg>
+  </div>
+</div>
+
+<!-- ===== HEADER ===== -->
+<header>
+  <div class="top-controls">
+    <button id="cameraBtn" title="Cambia visuale">🎥 Telecamera<small id="viewName">Vista: 3D</small></button>
+    <button id="soundBtn" title="Attiva/Disattiva suono dadi">🔊 Audio: ON</button>
+  </div>
+  <h1>🦝 Monopoli dei Procioni 3D</h1>
+  <div class="sub">Multiplayer online · ognuno dalla sua postazione · 40 caselle · max 4 giocatori</div>
+</header>
+
+<!-- ===== AREA PRINCIPALE ===== -->
+<div class="wrap">
+  <div class="board-stage">
+    <main class="board" id="board"></main>
+  </div>
+
+  <aside class="panel">
+    <div id="errorBox" hidden></div>
+
+    <div id="joinBox" class="join-box">
+      <h2>🦝 Entra nella partita</h2>
+      <p>Scrivi il tuo nome e premi Entra. Il primo che entra è l'ospite con la pedina rossa e fa partire la partita quando siete tutti dentro (max 4).</p>
+      <input id="nameInput" maxlength="20" placeholder="Il tuo nome (es. Fabri)" autocomplete="off">
+      <button id="joinBtn">Entra nella stanza</button>
+      <p>Se la pagina si ricarica o cade la connessione, rientra con lo <b>stesso nome</b>: ritrovi il tuo posto e la tua partita.</p>
+    </div>
+
+    <div id="spectatorBox" class="join-box" hidden>
+      <h2>👀 Stanza piena</h2>
+      <p>Ci sono già 4 giocatori: puoi guardare la partita in diretta. Se qualcuno esce dalla sala d'attesa, ricarica la pagina e prova a entrare.</p>
+    </div>
+
+    <div id="lobbyBox" class="lobby-box" hidden>
+      <h2>🍻 Sala d'attesa</h2>
+      <div id="lobbyList"></div>
+      <p id="lobbyHint"></p>
+      <button id="startBtn">▶ Inizia partita</button>
+      <button id="leaveBtn" class="secondary">Esci dalla stanza</button>
+    </div>
+
+    <div id="gameBox" hidden>
+      <h2 id="turnTitle"></h2>
+      <p id="message"></p>
+      <div class="btn-row">
+        <button id="roll">🎲 Tira i dadi</button>
+        <button id="buy" class="secondary" disabled>Compra</button>
+        <button id="skip" class="secondary" disabled>Non comprare</button>
+        <button id="end" class="secondary" disabled>Fine turno</button>
+      </div>
+    </div>
+
+    <div id="players"></div>
+    <h3>📜 Registro</h3>
+    <div class="log" id="log"></div>
+    <button id="resetBtn" class="danger" hidden>🔄 Nuova partita (solo ospite)</button>
+  </aside>
+</div>
+
+<script>
+// Monopoli dei Procioni — client multiplayer
+// Lo stato vero sta sul server: qui si disegna quello che arriva in tempo reale (SSE)
+// e si mandano le azioni (tira/compra/fine turno) via POST.
+const spaces = [
+  {name:'VIA! Tana dei Procioni',type:'start',icon:'🏁'},
+  {name:'Cassonetto del Bar',price:60,rent:2,color:'#8b5a2b'},
+  {name:'Probabilità',type:'chance',icon:'❓'},
+  {name:'Vicolo degli Avanzi',price:60,rent:4,color:'#8b5a2b'},
+  {name:'Tassa Rifiuti',type:'tax',amount:200,icon:'🧾'},
+  {name:'Camion dei Rifiuti Sud',price:200,rent:25,color:'#ddd'},
+  {name:'Pizzeria Chiusa',price:100,rent:6,color:'#39c5ff'},
+  {name:'Imprevisti',type:'chance',icon:'❗'},
+  {name:'Mercato Notturno',price:100,rent:6,color:'#39c5ff'},
+  {name:'Forno degli Scarti',price:120,rent:8,color:'#39c5ff'},
+  {name:'Cane da Guardia',type:'jail',icon:'🔒'},
+  {name:'Ristorante Stellato',price:140,rent:10,color:'#ff5fa2'},
+  {name:'Centrale del Gas',price:150,rent:20,color:'#ffe14d'},
+  {name:'Hotel dei Tappi',price:140,rent:10,color:'#ff5fa2'},
+  {name:'Cucina del Quartiere',price:160,rent:12,color:'#ff5fa2'},
+  {name:'Camion dei Rifiuti Ovest',price:200,rent:25,color:'#ddd'},
+  {name:'Supermercato',price:180,rent:14,color:'#ff8a3d'},
+  {name:'Probabilità',type:'chance',icon:'❓'},
+  {name:'Panetteria Notturna',price:180,rent:14,color:'#ff8a3d'},
+  {name:'Piazza del Mercato',price:200,rent:16,color:'#ff8a3d'},
+  {name:'Festa nel Cassonetto',type:'free',icon:'🅿️'},
+  {name:'Centro Commerciale',price:220,rent:18,color:'#ff3b30'},
+  {name:'Imprevisti',type:'chance',icon:'❗'},
+  {name:'Magazzino Alimentare',price:220,rent:18,color:'#ff3b30'},
+  {name:'Largo dei Cassonetti',price:240,rent:20,color:'#ff3b30'},
+  {name:'Camion dei Rifiuti Nord',price:200,rent:25,color:'#ddd'},
+  {name:'Quartiere Verde',price:260,rent:22,color:'#ffe14d'},
+  {name:'Viale dei Tappi',price:260,rent:22,color:'#ffe14d'},
+  {name:'Acquedotto',price:150,rent:20,color:'#39c5ff'},
+  {name:'Piazza del Capo Procione',price:280,rent:24,color:'#ffe14d'},
+  {name:'Vai dal Cane!',type:'gojail',icon:'🚨'},
+  {name:'Attico sul Tetto',price:300,rent:26,color:'#39ff64'},
+  {name:'Corso del Bottino',price:300,rent:26,color:'#39ff64'},
+  {name:'Probabilità',type:'chance',icon:'❓'},
+  {name:'Largo della Corona',price:320,rent:28,color:'#39ff64'},
+  {name:'Camion dei Rifiuti Est',price:200,rent:25,color:'#ddd'},
+  {name:'Imprevisti',type:'chance',icon:'❗'},
+  {name:'Villa del Capo Procione',price:350,rent:35,color:'#b26bff'},
+  {name:'Tassa di Lusso',type:'tax',amount:100,icon:'💎'},
+  {name:'Impero dei Rifiuti',price:400,rent:50,color:'#b26bff'}
+];
+const cornerIdx = new Set([0, 10, 20, 30]);
+const pos = [];
+for (let i = 0; i < 11; i++) pos.push([11, 11 - i]);
+for (let i = 1; i < 11; i++) pos.push([11 - i, 1]);
+for (let i = 1; i < 11; i++) pos.push([1, i + 1]);
+for (let i = 1; i < 10; i++) pos.push([i + 1, 11]);
+const colorGroups = {};
+spaces.forEach((s, i) => {
+  if (s.price && s.color) (colorGroups[s.color] = colorGroups[s.color] || []).push(i);
+});
+
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let myName = localStorage.getItem('procioni-nome') || '';
+let mySlot = null;          // 0..3, null se non entrato / spettatore
+let spectator = false;
+let S = null;               // ultimo stato applicato
+let lastAnimSeq = null;     // per non rigiocare animazioni vecchie al rientro
+let animating = false;
+let queuedState = null;
+let displayAt = null;       // {player, at} durante l'animazione della pedina
+let movingPlayer = -1;
+let diceDisplay = [1, 1];
+let eventSource = null;
+let soundEnabled = true;
+let audioCtx = null;
+
+const cubeTransforms = {1:'rotateX(0deg) rotateY(0deg)',2:'rotateY(-90deg)',3:'rotateX(-90deg)',4:'rotateX(90deg)',5:'rotateY(90deg)',6:'rotateY(180deg)'};
+const pips = {1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+function faceHTML(n) {
+  let h = '';
+  for (let i = 0; i < 9; i++) h += '<i class="' + (pips[n].includes(i) ? 'on' : '') + '"></i>';
+  return h;
+}
+function dieHTML() {
+  return '<div class="face front">' + faceHTML(1) + '</div>' +
+         '<div class="face right">' + faceHTML(2) + '</div>' +
+         '<div class="face top">' + faceHTML(3) + '</div>' +
+         '<div class="face bottom">' + faceHTML(4) + '</div>' +
+         '<div class="face left">' + faceHTML(5) + '</div>' +
+         '<div class="face back">' + faceHTML(6) + '</div>';
+}
+
+/* ===== SUONO DADI DI LEGNO (come la versione locale) ===== */
+function ensureAudio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+function playWoodClack(time, volume, pitch) {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  const filter = audioCtx.createBiquadFilter();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(pitch, time);
+  osc.frequency.exponentialRampToValueAtTime(pitch * 0.36, time + 0.045);
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(pitch * 1.4, time);
+  filter.Q.setValueAtTime(3.2, time);
+  gain.gain.setValueAtTime(0.001, time);
+  gain.gain.linearRampToValueAtTime(volume, time + 0.003);
+  gain.gain.exponentialRampToValueAtTime(0.001, time + 0.055);
+  osc.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(time); osc.stop(time + 0.06);
+  const bufSize = Math.floor(audioCtx.sampleRate * 0.028);
+  const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.35));
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buf;
+  const ng = audioCtx.createGain();
+  ng.gain.setValueAtTime(volume * 0.45, time);
+  const nf = audioCtx.createBiquadFilter();
+  nf.type = 'lowpass'; nf.frequency.setValueAtTime(1400, time);
+  noise.connect(nf); nf.connect(ng); ng.connect(audioCtx.destination);
+  noise.start(time);
+}
+function playDiceRollSound() {
+  if (!soundEnabled) return;
+  try {
+    ensureAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const hits = [0.00, 0.06, 0.13, 0.21, 0.28, 0.37, 0.47, 0.59, 0.72, 0.87];
+    hits.forEach((offset, idx) => {
+      const vol = idx < hits.length - 1 ? 0.16 + Math.random() * 0.12 : 0.32;
+      const pitch = 290 + Math.random() * 220;
+      playWoodClack(now + offset, vol, pitch);
+      if (idx % 2 === 1 && idx < hits.length - 2) playWoodClack(now + offset + 0.028, vol * 0.65, pitch * 1.18);
+    });
+  } catch (e) {}
+}
+function animateDice(a, b) {
+  const d1 = $('die1'), d2 = $('die2');
+  if (!d1 || !d2) return;
+  playDiceRollSound();
+  [d1, d2].forEach((el, i) => {
+    el.classList.remove('rolling');
+    void el.offsetWidth;
+    el.classList.add('rolling');
+    setTimeout(() => { el.style.transform = cubeTransforms[i ? b : a]; }, 940);
+  });
+}
+
+function hasMonopoly(state, playerIdx, color) {
+  const g = colorGroups[color];
+  return !!g && g.length >= 2 && g.every(i => state.owners[i] === playerIdx);
+}
+
+/* ===== DISEGNO TABELLONE ===== */
+function renderBoard(state) {
+  const board = $('board');
+  const viewCls = board.className.replace('board', '').trim();
+  board.innerHTML = '';
+  spaces.forEach((s, i) => {
+    const d = document.createElement('div');
+    const ownerIdx = state.owners[i];
+    const isMono = ownerIdx !== undefined && s.color && hasMonopoly(state, ownerIdx, s.color);
+    d.className = 'cell' + (cornerIdx.has(i) ? ' corner' : '') + (isMono ? ' monopoly-glow' : '');
+    d.style.gridRow = pos[i][0];
+    d.style.gridColumn = pos[i][1];
+    const rentText = s.price ? (isMono ? (s.rent * 2) + '★' : s.rent) : '';
+    d.innerHTML =
+      (s.color ? '<div class="bar" style="background:' + s.color + '"></div>' : '') +
+      '<b>' + (s.icon ? s.icon + ' ' : '') + esc(s.name) + '</b>' +
+      (s.price ? '<small>' + s.price + 't · aff. ' + rentText + '</small>' : '') +
+      (ownerIdx !== undefined && state.players[ownerIdx]
+        ? '<span class="owner" style="background:' + state.players[ownerIdx].color + '" title="' + esc(state.players[ownerIdx].name) + '"></span>' : '') +
+      '<div class="tokens">' +
+        state.players.map((p, pi) => {
+          const at = (displayAt && displayAt.player === pi) ? displayAt.at : p.at;
+          return at === i
+            ? '<span class="pawn ' + (pi === movingPlayer ? 'moving' : '') + '" style="--c:' + p.color + '" title="' + esc(p.name) + '"></span>'
+            : '';
+        }).join('') +
+      '</div>';
+    board.appendChild(d);
+  });
+  const center = document.createElement('div');
+  center.className = 'center';
+  center.innerHTML =
+    '<div class="center-stripe">' +
+      '<div class="brand">MONOPOLI DEI PROCIONI</div>' +
+      '<div class="brand-sub">🦝 Multiplayer · Tavolo da Bisca · 40 Caselle</div>' +
+    '</div>' +
+    '<div class="deck-box deck-prob"><span>❓</span>Probabilità</div>' +
+    '<div class="deck-box deck-imp"><span>❗</span>Imprevisti</div>' +
+    '<div class="dice-stage">' +
+      '<div class="dice-zone">' +
+        '<div class="cube" id="die1" style="transform:' + cubeTransforms[diceDisplay[0]] + '">' + dieHTML() + '</div>' +
+        '<div class="cube" id="die2" style="transform:' + cubeTransforms[diceDisplay[1]] + '">' + dieHTML() + '</div>' +
+      '</div>' +
+      '<div id="diceResult">🎲 ' + diceDisplay[0] + ' + ' + diceDisplay[1] + ' = ' + (diceDisplay[0] + diceDisplay[1]) + '</div>' +
+    '</div>';
+  board.appendChild(center);
+  if (viewCls) board.classList.add(viewCls);
+}
+
+/* ===== DISEGNO PANNELLO ===== */
+function renderPanel(state) {
+  const inRoom = mySlot !== null;
+  $('joinBox').hidden = inRoom || spectator;
+  $('spectatorBox').hidden = !spectator;
+  $('lobbyBox').hidden = !(inRoom && state.phase === 'lobby');
+  $('gameBox').hidden = !(state.phase === 'playing' && (inRoom || spectator));
+
+  if (state.phase === 'lobby') {
+    $('lobbyList').innerHTML = state.players.length
+      ? state.players.map((p, i) =>
+          '<div class="player' + (i === mySlot ? ' active' : '') + '">' +
+            '<span class="dot" style="background:' + p.color + '"></span>' + p.icon + ' <b>' + esc(p.name) + '</b>' +
+            (i === 0 ? ' <span class="badge">👑 ospite</span>' : '') +
+            (i === mySlot ? ' <span class="badge">tu</span>' : '') +
+            ' <span class="presence">' + (p.connected ? '🟢 online' : '⚪ offline') + '</span>' +
+          '</div>').join('')
+      : '<p>Nessuno ancora. Entra tu per primo: sarai l\'ospite con la pedina rossa 🦝</p>';
+    $('lobbyHint').textContent = state.message;
+    const startBtn = $('startBtn');
+    startBtn.hidden = mySlot !== 0;
+    startBtn.disabled = state.players.length < 2;
+    startBtn.textContent = state.players.length < 2
+      ? '▶ Inizia partita (aspetta almeno un altro giocatore)'
+      : '▶ Inizia partita (' + state.players.length + ' giocatori)';
+    $('leaveBtn').hidden = !inRoom;
+  }
+
+  if (state.phase === 'playing' && state.players.length) {
+    const cur = state.players[state.current];
+    const myTurn = inRoom && mySlot === state.current;
+    $('turnTitle').textContent = myTurn
+      ? '🎯 Tocca a te, ' + cur.name + '!'
+      : 'Turno di ' + cur.icon + ' ' + cur.name;
+    $('message').textContent = state.message;
+    $('roll').disabled = !myTurn || state.rolled || animating;
+    $('roll').textContent = (!state.rolled && cur.jail) ? '🔒 Salta turno' : '🎲 Tira i dadi';
+    const canBuy = state.pendingBuy !== null && cur.money >= spaces[state.pendingBuy].price;
+    $('buy').disabled = !myTurn || !canBuy || animating;
+    $('skip').disabled = !myTurn || state.pendingBuy === null || animating;
+    $('end').disabled = !myTurn || !state.rolled || state.pendingBuy !== null || animating;
+  }
+
+  $('players').innerHTML = state.players.map((p, i) =>
+    '<div class="player ' + (state.phase === 'playing' && i === state.current ? 'active' : '') + (p.money < 0 ? ' bankrupt' : '') + '">' +
+      '<span class="dot" style="background:' + p.color + '"></span>' + p.icon + ' <b>' + esc(p.name) + '</b>' +
+      (i === 0 ? ' <span class="badge">👑 ospite</span>' : '') +
+      (i === mySlot ? ' <span class="badge">tu</span>' : '') +
+      ' <span class="presence">' + (p.connected ? '🟢' : '⚪') + '</span><br>' +
+      '<b>' + p.money + ' tappi</b> · <small>' + esc(spaces[p.at].name) + (p.jail ? ' · 🔒 dal cane' : '') + '</small>' +
+    '</div>'
+  ).join('');
+
+  $('log').innerHTML = state.log.map(l => '<div>' + esc(l) + '</div>').join('');
+  $('resetBtn').hidden = !(mySlot === 0 && state.phase === 'playing');
+}
+
+function renderAll(state) {
+  renderBoard(state);
+  renderPanel(state);
+}
+
+function showError(msg) {
+  const el = $('errorBox');
+  el.textContent = msg;
+  el.hidden = !msg;
+  if (msg) setTimeout(() => { el.hidden = true; }, 4500);
+}
+
+/* ===== APPLICAZIONE STATO + ANIMAZIONE ===== */
+async function applyState(newState) {
+  if (!newState) return;
+  // Se il mio posto è cambiato (es. qualcuno è uscito dalla sala), riallineati
+  if (myName) {
+    const idx = newState.players.findIndex(p => p.name.toLowerCase() === myName.toLowerCase());
+    if (idx >= 0) { mySlot = idx; spectator = false; }
+  }
+  if (animating) { queuedState = newState; return; }
+
+  const anim = newState.anim;
+  if (anim && lastAnimSeq !== null && anim.seq > lastAnimSeq && S) {
+    animating = true;
+    const old = S;
+    const mover = old.players[anim.player];
+    renderBoard(old);
+    renderPanel(newState); // pulsanti già bloccati da animating
+    if (mover) $('message').textContent = '🎲 ' + mover.name + ' tira i dadi di legno…';
+    animateDice(anim.dice[0], anim.dice[1]);
+    await wait(1120);
+    diceDisplay = anim.dice;
+    movingPlayer = anim.player;
+    for (let step = 0; step < anim.path.length; step++) {
+      displayAt = {player: anim.player, at: anim.path[step]};
+      renderBoard(old);
+      if (mover) $('message').textContent = mover.name + ' avanza: ' + (step + 1) + ' / ' + anim.path.length;
+      await wait(240);
+    }
+    displayAt = null;
+    movingPlayer = -1;
+    animating = false;
+    lastAnimSeq = anim.seq;
+    S = newState;
+    renderAll(S);
+  } else {
+    if (lastAnimSeq === null) lastAnimSeq = newState.animSeq;
+    else if (anim && anim.seq > lastAnimSeq) lastAnimSeq = anim.seq;
+    S = newState;
+    diceDisplay = S.lastDice;
+    renderAll(S);
+  }
+  if (queuedState) {
+    const q = queuedState;
+    queuedState = null;
+    applyState(q);
+  }
+}
+
+/* ===== RETE ===== */
+async function post(action) {
+  try {
+    const r = await fetch('/api/' + action, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name: myName})
+    });
+    const data = await r.json();
+    if (!r.ok) { showError(data.error || 'Qualcosa è andato storto.'); return data; }
+    if (data.state) applyState(data.state);
+    return data;
+  } catch (e) {
+    showError('Connessione persa: controlla internet e riprova.');
+    return {};
+  }
+}
+
+function connectEvents() {
+  if (eventSource) eventSource.close();
+  eventSource = new EventSource('/api/events?name=' + encodeURIComponent(myName || ''));
+  eventSource.onmessage = ev => {
+    try { applyState(JSON.parse(ev.data)); } catch (e) {}
+  };
+  // EventSource si ricollega da solo se cade la connessione
+}
+
+async function join(name) {
+  myName = String(name || '').trim().slice(0, 20);
+  if (!myName) { showError('Scrivi il tuo nome per entrare.'); return; }
+  const data = await post('join');
+  if (data && typeof data.slot === 'number') {
+    mySlot = data.slot;
+    spectator = false;
+    localStorage.setItem('procioni-nome', myName);
+    connectEvents(); // ricollega con il nome: presenza online corretta
+    if (S) renderPanel(S);
+  } else if (data && data.spectator) {
+    spectator = true;
+    mySlot = null;
+    if (S) renderPanel(S);
+  }
+}
+
+/* ===== PULSANTI ===== */
+$('joinBtn').onclick = () => join($('nameInput').value);
+$('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') join($('nameInput').value); });
+$('startBtn').onclick = () => post('start');
+$('roll').onclick = () => post('roll');
+$('buy').onclick = () => post('buy');
+$('skip').onclick = () => post('skip');
+$('end').onclick = () => post('end');
+$('resetBtn').onclick = () => {
+  if (confirm('Azzerare la partita e tornare in sala d\'attesa con gli stessi giocatori?')) post('reset');
+};
+$('leaveBtn').onclick = async () => {
+  await post('leave');
+  mySlot = null;
+  localStorage.removeItem('procioni-nome');
+  myName = '';
+  connectEvents();
+  if (S) renderPanel(S);
+};
+
+const views = [
+  {cls:'', name:'Vista: 3D'},
+  {cls:'view-top', name:'Vista: dall’alto'},
+  {cls:'view-close', name:'Vista: ravvicinata'}
+];
+let viewIdx = 0;
+$('cameraBtn').onclick = () => {
+  viewIdx = (viewIdx + 1) % views.length;
+  const board = $('board');
+  board.classList.remove('view-top', 'view-close');
+  if (views[viewIdx].cls) board.classList.add(views[viewIdx].cls);
+  $('viewName').textContent = views[viewIdx].name;
+};
+$('soundBtn').onclick = () => {
+  soundEnabled = !soundEnabled;
+  $('soundBtn').textContent = soundEnabled ? '🔊 Audio: ON' : '🔇 Audio: OFF';
+};
+
+/* ===== AVVIO ===== */
+(async () => {
+  if (myName) $('nameInput').value = myName;
+  try {
+    const r = await fetch('/api/state');
+    applyState(await r.json());
+  } catch (e) {}
+  connectEvents();
+  if (myName) join(myName); // rientra da solo con lo stesso nome dopo un refresh
+})();
+
+</script>
+</body>
+</html>
