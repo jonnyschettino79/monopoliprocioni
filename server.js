@@ -8,7 +8,8 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = process.env.PORT || 3000;
-const INDEX = path.join(__dirname, 'public', 'index.html');
+const INDEX_CANDIDATES = [path.join(__dirname, 'public', 'index.html'), path.join(__dirname, 'index.html')];
+const INDEX = INDEX_CANDIDATES.find(f => fs.existsSync(f)) || INDEX_CANDIDATES[0];
 
 // ===== Caselle: identiche alla versione "tavolo da bisca" =====
 const spaces = [
